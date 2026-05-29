@@ -1,0 +1,18 @@
+2026-05-29 13:56:04 | ERROR    | trader.broker:buy:129 - 未连接交易接口，无法下单
+2026-05-29 13:56:09 | INFO     | trader.broker:connect:361 - 正在连接模拟交易接口 (初始资金: 100,000)
+2026-05-29 13:56:09 | INFO     | trader.broker:connect:372 - 模拟交易接口连接成功
+2026-05-29 13:56:09 | INFO     | trader.broker:buy:157 - [模拟账户] 买入委托已提交: 平安银行(000001) 100股 @ 10.50 (订单:BUY_20260529135609_0001)
+2026-05-29 13:56:09 | INFO     | trader.broker:fill_order:235 - [模拟账户] 买入成交: 平安银行(000001) 100股 @ 10.49
+2026-05-29 13:56:17 | WARNING  | trader.broker_manager:switch_mode:90 - 警告：即将切换到实盘模式，所有交易将使用真实资金！
+2026-05-29 13:56:17 | INFO     | trader.broker_manager:switch_mode:108 - 交易模式已切换: simulated → real (券商: 东方财富)
+2026-05-29 13:56:17 | ERROR    | trader.broker_manager:buy:136 - 实盘交易金额超限：60000.00元 > 最大允许50000.00元
+2026-05-29 13:56:17 | WARNING  | trader.broker_manager:buy:146 - 大额交易待确认：平安银行(000001) 150股 @ 100.00, 金额=15000.00元
+2026-05-29 13:56:17 | WARNING  | trader.broker_manager:buy:147 - 请设置环境变量 MANUAL_CONFIRM_THRESHOLD 调整阈值，或确认此交易
+2026-05-29 13:56:17 | ERROR    | trader.broker:buy:129 - 未连接交易接口，无法下单
+2026-05-29 13:56:23 | ERROR    | trader.broker_manager:switch_mode:85 - 实盘交易未确认！请设置环境变量 REAL_TRADING_CONFIRMED=true
+2026-05-29 13:56:51 | ERROR    | trader.broker_manager:switch_mode:85 - 实盘交易未确认！请设置环境变量 REAL_TRADING_CONFIRMED=true
+2026-05-29 13:56:51 | INFO     | trader.broker:connect:361 - 正在连接模拟交易接口 (初始资金: 100,000)
+2026-05-29 13:56:51 | INFO     | trader.broker:connect:372 - 模拟交易接口连接成功
+2026-05-29 13:56:51 | INFO     | trader.broker:buy:157 - [模拟账户] 买入委托已提交: 测试股票(000001) 100股 @ 10.00 (订单:BUY_20260529135651_0001)
+2026-05-29 13:56:51 | INFO     | trader.broker:fill_order:235 - [模拟账户] 买入成交: 测试股票(000001) 100股 @ 10.01
+2026-05-29 13:56:51 | WARNING  | trader.broker:__init__:400 - 未配置东方财富账号，实盘交易不可用

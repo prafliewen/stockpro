@@ -232,6 +232,8 @@ class BaseFetcher:
 
     def _init_session(self):
         self.session = requests.Session()
+        # 显式启用 SSL 证书验证，防止中间人攻击
+        self.session.verify = True
         adapter = requests.adapters.HTTPAdapter(
             pool_connections=4,
             pool_maxsize=10,

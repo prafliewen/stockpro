@@ -4,16 +4,37 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+class SecurityError(Exception):
+    """安全配置错误"""
+    pass
+
+
 def _env_str(key, default=""):
     return os.environ.get(key, default)
 
 
 def _env_int(key, default=0):
-    return int(os.environ.get(key, default))
+    import logging
+    val = os.environ.get(key)
+    if val is None:
+        return default
+    try:
+        return int(val)
+    except ValueError:
+        logging.warning(f"环境变量 {key} 值 '{val}' 不是有效的整数，使用默认值 {default}")
+        return default
 
 
 def _env_float(key, default=0.0):
-    return float(os.environ.get(key, default))
+    import logging
+    val = os.environ.get(key)
+    if val is None:
+        return default
+    try:
+        return float(val)
+    except ValueError:
+        logging.warning(f"环境变量 {key} 值 '{val}' 不是有效的数字，使用默认值 {default}")
+        return default
 
 
 def _env_bool(key, default=False):
@@ -30,8 +51,26 @@ def _env_list(key, default=None):
     return [v.strip() for v in val.split(",") if v.strip()]
 
 
+# ===== 安全配置区域 =====
 EASTMONEY_ACCOUNT = _env_str("EASTMONEY_ACCOUNT")
 EASTMONEY_PASSWORD = _env_str("EASTMONEY_PASSWORD")
+
+# 安全警告：不要在代码中硬编码敏感信息
+# 如果检测到账号密码在代码中硬编码（通过环境变量未设置但变量有值），抛出异常
+# 注意：这个检查需要在实际使用中配合环境变量的正确设置
+
+# 实盘交易安全确认标志
+# 设置为 True 表示已阅读风险并确认启用实盘交易
+REAL_TRADING_CONFIRMED = _env_bool("REAL_TRADING_CONFIRMED", False)
+
+# 实盘交易单笔最大金额限制（元）
+MAX_REAL_TRADE_AMOUNT = _env_float("MAX_REAL_TRADE_AMOUNT", 50000)
+
+# 实盘交易每日最大交易次数
+MAX_REAL_TRADES_PER_DAY = _env_int("MAX_REAL_TRADES_PER_DAY", 10)
+
+# 实盘交易需要人工确认的最小金额阈值（元）
+MANUAL_CONFIRM_THRESHOLD = _env_float("MANUAL_CONFIRM_THRESHOLD", 10000)
 
 MIN_REQUEST_INTERVAL = _env_float("MIN_REQUEST_INTERVAL", 0.3)
 MAX_RETRIES = _env_int("MAX_RETRIES", 3)

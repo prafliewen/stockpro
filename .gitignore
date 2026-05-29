@@ -1,4 +1,5 @@
-
+```
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
@@ -19,17 +20,26 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-.env
-.venv
-env/
-venv/
-ENV/
-env.bak/
-venv.bak/
+
+# Logs
 *.log
 logs/
-.DS_Store
+
+# Environment
+.env
+.env.local
+.env.*
+.venv/
+venv/
+ENV/
+
+# IDE
+.vscode/
+.idea/
 *.swp
 *.swo
-*~
 
+# OS
+.DS_Store
+Thumbs.db
+```

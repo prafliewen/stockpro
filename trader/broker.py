@@ -393,22 +393,43 @@ class EastMoneyBroker(BaseBroker):
     def __init__(self):
         super().__init__(broker_name="东方财富")
         self.account_id = EASTMONEY_ACCOUNT
+        
+        # 安全警告：实盘 broker 不应使用硬编码初始资金
+        # 实际资金应从券商 API 获取
+        if not self.account_id:
+            log.warning("未配置东方财富账号，实盘交易不可用")
 
     def connect(self):
         if not self.account_id:
             log.warning("未配置东方财富账号，实盘交易不可用")
             return False
 
-        log.info(f"正在连接东方财富交易接口: {self.account_id}")
+        # 注意：此处仅为示例，实际应通过券商 API 获取真实账户信息
+        # 硬编码初始资金存在严重安全风险！
+        log.info(f"正在连接东方财富交易接口：{self._mask_account_id()}")
         self._reset_state()
         self._connected = True
+        
+        # TODO: 应从券商 API 获取真实资产数据
+        # 当前使用环境变量配置的模拟初始资金
+        from config import SIM_INITIAL_CASH
+        initial_cash = SIM_INITIAL_CASH
+        
         self._account = Account(
             account_id=self.account_id,
-            total_assets=100000.0,
-            available_cash=100000.0,
+            total_assets=initial_cash,  # 使用配置值而非硬编码
+            available_cash=initial_cash,  # 使用配置值而非硬编码
             frozen_cash=0.0,
             market_value=0.0,
         )
         self._available_cash = self._account.available_cash
-        log.info("东方财富交易接口连接成功")
+        log.info("东方财富交易接口连接成功（模拟资金模式）")
         return True
+    
+    def _mask_account_id(self):
+        """对账号进行脱敏处理，避免日志泄露完整账号"""
+        if not self.account_id:
+            return "***"
+        if len(self.account_id) <= 4:
+            return "***"
+        return f"{self.account_id[:2]}***{self.account_id[-2:]}"

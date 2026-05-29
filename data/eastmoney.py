@@ -83,8 +83,8 @@ class EastMoneyFetcher(BaseFetcher):
         return quotes
 
     EM_QUOTE_URLS = [
-        "http://push2his.eastmoney.com/api/qt/ulist.np/get",
-        "http://push2.eastmoney.com/api/qt/ulist.np/get",
+        "https://push2his.eastmoney.com/api/qt/ulist.np/get",
+        "https://push2.eastmoney.com/api/qt/ulist.np/get",
     ]
 
     def get_realtime_quote(self, codes, fallback=True):
@@ -144,7 +144,7 @@ class EastMoneyFetcher(BaseFetcher):
                 else:
                     tc_codes.append(f"sz{c}")
 
-            url = f"http://qt.gtimg.cn/q={','.join(tc_codes)}"
+            url = f"https://qt.gtimg.cn/q={','.join(tc_codes)}"
             headers = {"Referer": "https://gu.qq.com/"}
             resp = self.get(url, headers=headers)
             text = resp.text
@@ -200,7 +200,7 @@ class EastMoneyFetcher(BaseFetcher):
         if self._kline_circuit.is_open and fallback:
             return self._fallback_sina_kline(code, period, count)
 
-        url = "http://push2his.eastmoney.com/api/qt/stock/kline/get"
+        url = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
         params = {
             "secid": secid,
             "fields1": "f1,f2,f3,f4,f5,f6",
@@ -279,7 +279,7 @@ class EastMoneyFetcher(BaseFetcher):
         return result
 
     def get_stock_list(self, market="all"):
-        url = "http://push2.eastmoney.com/api/qt/clist/get"
+        url = "https://push2.eastmoney.com/api/qt/clist/get"
         fs_map = {
             "all": "m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23",
             "sh": "m:1+t:2,m:1+t:23",
@@ -328,7 +328,7 @@ class EastMoneyFetcher(BaseFetcher):
     def _get_market_news(self, page=1, page_size=20):
         urls_and_parsers = [
             (
-                "http://np-listapi.eastmoney.com/comm/web/getNewsByColumns",
+                "https://np-listapi.eastmoney.com/comm/web/getNewsByColumns",
                 {
                     "client": "web",
                     "biz": "web_news_col",
@@ -360,7 +360,7 @@ class EastMoneyFetcher(BaseFetcher):
 
         urls_and_parsers = [
             (
-                "http://np-anotice-stock.eastmoney.com/api/security/ann",
+                "https://np-anotice-stock.eastmoney.com/api/security/ann",
                 {
                     "page_size": page_size,
                     "page_index": page,
@@ -412,7 +412,7 @@ class EastMoneyFetcher(BaseFetcher):
         }, ensure_ascii=False)
         try:
             resp = self.get(
-                "http://search-api-web.eastmoney.com/search/jsonp",
+                "https://search-api-web.eastmoney.com/search/jsonp",
                 params={"cb": "jQuery", "param": param},
                 timeout=10,
             )
@@ -454,7 +454,7 @@ class EastMoneyFetcher(BaseFetcher):
         return result
 
     def get_concept_board(self):
-        url = "http://push2.eastmoney.com/api/qt/clist/get"
+        url = "https://push2.eastmoney.com/api/qt/clist/get"
         params = {
             "pn": "1",
             "pz": "30",
@@ -487,7 +487,7 @@ class EastMoneyFetcher(BaseFetcher):
 
     def get_fund_flow(self, code):
         secid = self._get_secid(code)
-        url = "http://push2his.eastmoney.com/api/qt/stock/fflow/daykline/get"
+        url = "https://push2his.eastmoney.com/api/qt/stock/fflow/daykline/get"
         params = {
             "secid": secid,
             "fields1": "f1,f2,f3,f7",
