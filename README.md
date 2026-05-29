@@ -6,12 +6,12 @@
 
 | 模块 | 功能 | 数据源 |
 |------|------|--------|
-| 舆情解读 | 财经新闻抓取 + jieba 分词 + 关键词情感分析（利好/利空/政策） | 东方财富新闻 API |
+| 舆情解读 | 财经新闻抓取 + jieba 分词 + 关键词情感分析（利好/利空/政策） | 东方财富新闻 + 搜索资讯 API |
 | 买卖信号 | MA/MACD/RSI/布林带/ATR 技术指标综合评分，生成 6 种买入 + 7 种卖出信号 | 东方财富 K 线 + 实时行情 |
 | 自动交易 | 止损/止盈 + 信号触发自动下单，支持模拟/实盘双模式 | — |
 | 订单监控 | 实时监控挂单价格，自动撤单重下，超时撤单 | 东方财富实时行情 |
 | 风险检测 | 技术面 + 资金流向 + 新闻舆情三维度风险评估 | 东方财富资金流 + K 线 + 新闻 |
-| 每日复盘 | 大盘概况 + 自选股扫描 + 概念板块热力图 + 买卖候选 | 东方财富 + 新浪 |
+| 每日复盘 | 大盘概况 + 自选股扫描 + 概念板块热力图 + 买卖候选 | 东方财富 + 新浪 + 腾讯 |
 | 模拟账户 | 无需实盘账号，自动成交 + 随机滑点模拟，可随时切换实盘 | — |
 
 ## 项目结构
@@ -28,9 +28,10 @@ stockpro/
 │   └── scheduler.py             # 调度器（4线程：扫描/新闻/定时/订单监控）
 │
 ├── data/
-│   ├── fetcher.py               # 基类：限速器 + 指数退避重试（tenacity）
-│   ├── eastmoney.py             # 东方财富：行情/K线/新闻/概念/资金流
-│   └── sina.py                  # 新浪财经：行情/K线（备用）
+│   ├── fetcher.py               # 基类：自适应限速 + 熔断器 + 指数退避重试 + 错误分类
+│   ├── eastmoney.py             # 东方财富：行情/K线/新闻/概念/资金流（主数据源）
+│   ├── sina.py                  # 新浪财经：行情/K线（二级 fallback）
+│   └── tencent.py               # 腾讯行情：K线（三级 fallback）
 │
 ├── trader/
 │   ├── broker.py                # BaseBroker + SimulatedBroker + EastMoneyBroker
@@ -96,17 +97,106 @@ stockpro/
          └──────────┬───────────────────┘
                     ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│                      data/fetcher.py                             │
-│         RateLimiter + tenacity 指数退避重试                       │
-│         stop_after_attempt(3) + wait_exponential(multiplier=2)   │
-│    ┌────────────────┐              ┌──────────────────┐         │
-│    │ eastmoney.py   │              │ sina.py           │         │
-│    │ push2 行情/K线  │              │ hq.sinajs 行情/K线 │         │
-│    │ np-listapi 新闻 │              │                   │         │
-│    │ 概念板块/资金流  │              │ (备用数据源)       │         │
-│    └────────────────┘              └──────────────────┘         │
+│                      data/ 数据获取层                              │
+│                                                                  │
+│  ┌─────────────────────────────────────────────────────────┐    │
+│  │  BaseFetcher (data/fetcher.py)                           │    │
+│  │  ├── AdaptiveRateLimiter: 连续失败 → 指数增长等待间隔      │    │
+│  │  ├── CircuitBreaker: 连续失败 → 熔断 → 定时冷却 → 半开恢复 │    │
+│  │  ├── tenacity 重试: stop_after_attempt(3) + 指数退避      │    │
+│  │  ├── 网络错误分类: is_network_error/is_ssl_error/         │    │
+│  │  │                 is_connection_reset/extract_error_msg  │    │
+│  │  └── User-Agent 轮换 + Session 连接池管理                 │    │
+│  └─────────────────────────────────────────────────────────┘    │
+│                                                                  │
+│  ┌──────────────────┐  ┌──────────────┐  ┌──────────────────┐  │
+│  │ eastmoney.py     │  │ sina.py      │  │ tencent.py       │  │
+│  │ 主数据源           │  │ 二级 fallback │  │ 三级 fallback    │  │
+│  │                  │  │              │  │                  │  │
+│  │ K线: push2his    │  │ K线:         │  │ K线:             │  │
+│  │   (HTTP)         │  │ money.finance│  │ web.ifzq.gtimg   │  │
+│  │ 行情: push2his   │  │ 行情:        │  │ 行情: qt.gtimg   │  │
+│  │ 新闻: np-listapi │  │ hq.sinajs   │  │                  │  │
+│  │ 个股新闻:        │  │              │  │                  │  │
+│  │ np-anotice →    │  │              │  │                  │  │
+│  │ search-api-web  │  │              │  │                  │  │
+│  └──────────────────┘  └──────────────┘  └──────────────────┘  │
+│                                                                  │
+│  Fallback 链路:                                                  │
+│  K线:   东方财富 ──fail──▶ 新浪财经 ──fail──▶ 腾讯行情            │
+│  行情:  东方财富 ──fail──▶ 腾讯行情                              │
+│  个股新闻: np-anotice ──fail──▶ search-api-web 搜索资讯          │
 └──────────────────────────────────────────────────────────────────┘
 ```
+
+## 数据源与容错机制
+
+### 三数据源链式 Fallback
+
+系统内置三层 fallback 保障数据可靠性：
+
+| 层级 | 数据源 | K 线接口 | 行情接口 | 优先级 |
+|------|--------|----------|----------|--------|
+| 主 | 东方财富 | `push2his.eastmoney.com` (HTTP) | `push2his.eastmoney.com` (HTTP) | 最高 |
+| 备1 | 新浪财经 | `money.finance.sina.com.cn` | `hq.sinajs.cn` | 中 |
+| 备2 | 腾讯行情 | `web.ifzq.gtimg.cn` | `qt.gtimg.cn` | 低 |
+
+```
+K线获取流程:
+  push2his K线 ──成功──▶ 返回数据
+       │ 失败
+       ▼
+  新浪 K线 ──成功──▶ 返回数据
+       │ 失败
+       ▼
+  腾讯 K线 ──成功──▶ 返回数据
+       │ 失败
+       ▼
+  返回空 DataFrame
+```
+
+### 自适应限速器（AdaptiveRateLimiter）
+
+连续请求失败时自动增长等待间隔：
+
+| 连续失败次数 | 等待间隔 |
+|-------------|---------|
+| 0 次 | `MIN_REQUEST_INTERVAL`（默认 0.3s） |
+| 1 次 | 0.6s |
+| 2 次 | 1.2s |
+| 3 次 | 2.4s |
+| 4+ 次 | 指数增长，上限 30s |
+
+成功一次后间隔逐步回落。触发连接重置时额外冷却 3~10 秒，触发限流时额外冷却 5~15 秒。
+
+### 熔断器（CircuitBreaker）
+
+东方财富 K 线和行情接口各配备独立熔断器：
+
+| 状态 | 条件 | 行为 |
+|------|------|------|
+| 关闭（正常） | — | 正常请求 |
+| 开启（熔断） | 连续失败 ≥ 阈值（默认 3 次） | 直接跳过，走 fallback，冷却 300 秒 |
+| 半开（探测） | 冷却时间到 | 尝试一次请求，成功→关闭，失败→重新开启 |
+
+### 指数退避重试
+
+```
+第 1 次重试等待: multiplier × 2^0 秒  (默认 2×1=2s)
+第 2 次重试等待: multiplier × 2^1 秒  (默认 2×2=4s)
+第 3 次重试等待: multiplier × 2^2 秒  (默认 2×4=8s，上限 10s)
+```
+
+SSL 错误和连接重置（ConnectionReset）**不进行重试**，直接走 fallback，避免无效等待。
+
+### 网络错误分类
+
+| 工具函数 | 识别范围 |
+|----------|---------|
+| `is_network_error()` | RequestException、OSError、Timeout、SSL、DNS 等 |
+| `is_ssl_error()` | SSLError、RECORD_LAYER_FAILURE、证书验证失败 |
+| `is_connection_reset()` | ConnectionResetError、BrokenPipe、ProtocolError |
+| `extract_error_message()` | 从嵌套异常中提取精简错误消息（去除冗余堆栈） |
 
 ## 快速开始
 
@@ -159,7 +249,7 @@ python main.py --status
 
 ## 配置说明
 
-所有配置通过 `.env` 文件管理，由 `python-dotenv` 加载。完整配置项如下：
+所有配置通过 `.env` 文件管理，由 `python-dotenv` 加载。
 
 ### 账户配置
 
@@ -181,26 +271,16 @@ python main.py --status
 | `STOP_LOSS_PCT` | 止损比例（负数） | `-0.05`（-5%） |
 | `TAKE_PROFIT_PCT` | 止盈比例 | `0.10`（10%） |
 
-### 指数退避重试
+### 限速与重试
 
 | 变量 | 说明 | 默认值 |
 |------|------|--------|
 | `MIN_REQUEST_INTERVAL` | 请求最小间隔秒数 | `0.3` |
 | `MAX_RETRIES` | 最大重试次数 | `3` |
-| `RETRY_BACKOFF_FACTOR` | 指数退避因子（mulitiplier） | `2` |
+| `RETRY_BACKOFF_FACTOR` | 指数退避因子（multiplier） | `2` |
 | `RETRY_MAX_DELAY` | 重试最大延迟上限（秒） | `10` |
 | `REQUEST_TIMEOUT` | HTTP 请求超时（秒） | `15` |
 | `DATA_SOURCE_PRIORITY` | 数据源优先级（逗号分隔） | `eastmoney,sina` |
-
-**重试策略**：`BaseFetcher` 使用 tenacity 库实现指数退避：
-
-```
-第 1 次重试等待: multiplier × 2^0 秒
-第 2 次重试等待: multiplier × 2^1 秒
-第 3 次重试等待: multiplier × 2^2 秒（上限 RETRY_MAX_DELAY）
-```
-
-触发 429 限流时额外等待 5~15 秒随机退避。
 
 ### 技术指标参数
 
@@ -356,18 +436,6 @@ broker_manager.switch_to_real()
 ```
 
 订单监控线程每 `ORDER_MONITOR_INTERVAL` 秒（默认 3s）扫描一次所有 `SUBMITTED` 状态的订单，仅在交易时段且券商已连接时执行。
-
-## 数据源
-
-| 接口 | 东方财富 | 新浪财经 |
-|------|----------|----------|
-| 实时行情 | `push2.eastmoney.com` 批量查询 | `hq.sinajs.cn` 批量查询 |
-| K 线数据 | `push2his.eastmoney.com`（日/周/月/分时） | `money.finance.sina.com.cn` |
-| 财经新闻 | `np-listapi.eastmoney.com`（column=216） | — |
-| 资金流向 | `push2his.eastmoney.com` 日级别 | — |
-| 概念板块 | `push2.eastmoney.com` 板块排行 | — |
-
-默认使用东方财富，新浪作为备用数据源。`DATA_SOURCE_PRIORITY` 控制优先级。
 
 ## 风险检测
 
