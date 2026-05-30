@@ -38,8 +38,23 @@ class SignalEngine:
         for i in range(self.rsi_period, len(avg_gain)):
             avg_gain.iloc[i] = (avg_gain.iloc[i - 1] * (self.rsi_period - 1) + gain.iloc[i]) / self.rsi_period
             avg_loss.iloc[i] = (avg_loss.iloc[i - 1] * (self.rsi_period - 1) + loss.iloc[i]) / self.rsi_period
+        # 避免除零错误：处理 avg_loss 为 0 或 avg_gain 为 0 的情况
+        # 当 avg_loss 为 0 且 avg_gain > 0 时，RSI = 100（极度超买）
+        # 当 avg_gain 为 0 且 avg_loss > 0 时，RSI = 0（极度超卖）
+        # 当两者都为 0 时，RSI = 50（中性）
+        rsi_values = np.zeros_like(avg_gain)
+        mask_both_zero = (avg_loss == 0) & (avg_gain == 0)
+        mask_loss_zero = (avg_loss == 0) & (avg_gain > 0)
+        mask_gain_zero = (avg_loss > 0) & (avg_gain == 0)
+        mask_normal = (avg_loss > 0) & (avg_gain > 0)
+        
+        rsi_values[mask_both_zero] = 50.0
+        rsi_values[mask_loss_zero] = 100.0
+        rsi_values[mask_gain_zero] = 0.0
         rs = avg_gain / avg_loss
-        df["rsi"] = 100 - (100 / (1 + rs))
+        rsi_values[mask_normal] = 100 - (100 / (1 + rs[mask_normal]))
+        
+        df["rsi"] = rsi_values
 
         df["bb_mid"] = df["close"].rolling(window=self.bb_period).mean()
         bb_std = df["close"].rolling(window=self.bb_period).std()
